@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Impulse Skybreaker</title>
+    <meta
+      name="description"
+      content="Impulse Skybreaker is a night-ops arcade dogfighter. Build a plane, chain combos, and burst through the sky."
+    />
+    <meta name="theme-color" content="#7EB6D9" />
+    <meta property="og:title" content="Impulse Skybreaker" />
+    <meta
+      property="og:description"
+      content="A remastered 60Hz browser dogfighter. Break the horizon. Keep the combo."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Impulse" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: #7eb6d9;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+        overscroll-behavior: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #skybreaker-canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        opacity: 0;
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        outline: none;
+        touch-action: none;
+        overscroll-behavior: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #impulse-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 12000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 8px;
+        background: linear-gradient(180deg, #12324f 0%, #7eb6d9 48%, #f6c56b 100%);
+        color: #fff6e4;
+        font-family: "Avenir Next", "Segoe UI", "Gill Sans", "Trebuchet MS", sans-serif;
+      }
+      #impulse-boot strong {
+        font-size: 42px;
+        letter-spacing: 0.28em;
+        font-weight: 800;
+      }
+      #impulse-boot span {
+        letter-spacing: 0.42em;
+        font-size: 12px;
+        color: #e39b3b;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="skybreaker-canvas" tabindex="0" aria-label="Impulse Skybreaker game viewport"></canvas>
+    <div id="impulse-boot" role="status">
+      <strong>IMPULSE</strong>
+      <span>SKYBREAKER</span>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
