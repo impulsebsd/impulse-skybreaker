@@ -115,6 +115,30 @@ const TETRA_EDGES: readonly Edge[] = [
   { a: 1, b: 3 },
   { a: 2, b: 3 },
 ];
+const TETRA_FACES: readonly [number, number, number][] = [
+  [0, 1, 2],
+  [0, 1, 3],
+  [0, 2, 3],
+  [1, 2, 3],
+];
+
+function buildFaces(edges: readonly Edge[], count: number): [number, number, number][] {
+  const linked = new Set(edges.map((edge) => (edge.a < edge.b ? `${edge.a},${edge.b}` : `${edge.b},${edge.a}`)));
+  const has = (a: number, b: number): boolean =>
+    linked.has(a < b ? `${a},${b}` : `${b},${a}`);
+  const faces: [number, number, number][] = [];
+  for (let i = 0; i < count; i++) {
+    for (let j = i + 1; j < count; j++) {
+      if (!has(i, j)) continue;
+      for (let k = j + 1; k < count; k++) {
+        if (has(j, k) && has(i, k)) faces.push([i, j, k]);
+      }
+    }
+  }
+  return faces;
+}
+
+const ICOSA_FACES = buildFaces(ICOSA_EDGES, ICOSA_VERTS.length);
 
 export function sacredMeshStats(): { icosahedronEdges: number; tetrahedronEdges: number } {
   return {
@@ -163,6 +187,49 @@ function lerpAngle(a: number, b: number, t: number): number {
   return a + diff * t;
 }
 
+function fillMesh(
+  ctx: CanvasRenderingContext2D,
+  verts: readonly V3[],
+  faces: readonly [number, number, number][],
+  cx: number,
+  cy: number,
+  radius: number,
+  spin: number,
+  tilt: number,
+  color: string,
+  highlight: string,
+): void {
+  const pts = verts.map((v) => project(v, spin, tilt));
+  const ordered = faces
+    .map((face) => {
+      const z =
+        ((pts[face[0]]?.[2] ?? 0) + (pts[face[1]]?.[2] ?? 0) + (pts[face[2]]?.[2] ?? 0)) / 3;
+      return { face, z };
+    })
+    .sort((a, b) => a.z - b.z);
+  ctx.save();
+  ctx.lineJoin = 'round';
+  for (const { face, z } of ordered) {
+    const a = pts[face[0]];
+    const b = pts[face[1]];
+    const c = pts[face[2]];
+    if (!a || !b || !c) continue;
+    const light = Math.max(0, Math.min(1, (z - 1.7) / 1.8));
+    ctx.beginPath();
+    ctx.moveTo(cx + a[0] * radius, cy + a[1] * radius);
+    ctx.lineTo(cx + b[0] * radius, cy + b[1] * radius);
+    ctx.lineTo(cx + c[0] * radius, cy + c[1] * radius);
+    ctx.closePath();
+    ctx.globalAlpha = 0.72 + light * 0.28;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 0.08 + light * 0.42;
+    ctx.fillStyle = highlight;
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function strokeMesh(
   ctx: CanvasRenderingContext2D,
   verts: readonly V3[],
@@ -208,8 +275,10 @@ function drawMerkaba(
   second: string,
   width: number,
 ): void {
-  strokeMesh(ctx, TETRA_A, TETRA_EDGES, x, y, radius, spin, 0.5, color, color, width);
-  strokeMesh(ctx, TETRA_B, TETRA_EDGES, x, y, radius, spin + 0.2, 0.5, second, second, width * 0.85);
+  fillMesh(ctx, TETRA_A, TETRA_FACES, x, y, radius, spin, 0.55, color, DAWN.white);
+  fillMesh(ctx, TETRA_B, TETRA_FACES, x, y, radius * 0.92, spin + 0.15, 0.55, second, DAWN.cream);
+  strokeMesh(ctx, TETRA_A, TETRA_EDGES, x, y, radius, spin, 0.55, DAWN.white, color, Math.max(1.1, width * 0.7));
+  strokeMesh(ctx, TETRA_B, TETRA_EDGES, x, y, radius * 0.92, spin + 0.15, 0.55, color, color, Math.max(1, width * 0.55));
 }
 
 function drawIcosa(
@@ -220,8 +289,10 @@ function drawIcosa(
   spin: number,
   color: string,
   width: number,
+  highlight = DAWN.sky,
 ): void {
-  strokeMesh(ctx, ICOSA_VERTS, ICOSA_EDGES, x, y, radius, spin, 0.35, color, color, width);
+  fillMesh(ctx, ICOSA_VERTS, ICOSA_FACES, x, y, radius, spin, 0.4, color, highlight);
+  strokeMesh(ctx, ICOSA_VERTS, ICOSA_EDGES, x, y, radius, spin, 0.4, highlight, color, Math.max(1, width * 0.65));
 }
 
 function drawHalo(
@@ -381,7 +452,7 @@ export class SacredStage {
     const snap = frame.snapshot;
     this.followCamera(snap, frame.shakeScale, frame.elapsed);
 
-    this.drawHeaven(frame.elapsed, gold);
+    this.drawHeaven(frame.elapsed, gold, !frame.ceremony && frame.snapshot.phase !== 'hangar');
     if (frame.ceremony) {
       this.drawCeremony(frame.elapsed, gold, coral);
       return;
@@ -426,7 +497,7 @@ export class SacredStage {
       : this.originY + virtual * this.scale;
   }
 
-  private drawHeaven(elapsed: number, gold: string): void {
+  private drawHeaven(elapsed: number, gold: string, reserveHud = false): void {
     const ctx = this.ctx;
     const sky = ctx.createLinearGradient(0, 0, 0, this.cssH);
     sky.addColorStop(0, '#12324F');
@@ -456,16 +527,19 @@ export class SacredStage {
     }
     ctx.globalAlpha = 1;
 
-    drawTorusField(ctx, this.cssW * 0.22, this.cssH * 0.24, 70 + this.scale * 18, elapsed * 0.25, DAWN.cream, 0.45);
-    if (!this.compact) {
-      drawTorusField(ctx, this.cssW * 0.78, this.cssH * 0.3, 90 + this.scale * 16, -elapsed * 0.18, gold, 0.35);
-      drawIcosa(ctx, this.cssW * 0.14, this.cssH * 0.16, 34 + this.scale * 6, elapsed * 0.4, 'rgba(255,246,228,0.8)', 1.1);
+    if (!reserveHud) {
+      drawTorusField(ctx, this.cssW * 0.22, this.cssH * 0.24, 70 + this.scale * 18, elapsed * 0.25, DAWN.cream, 0.45);
+      if (!this.compact) {
+        drawTorusField(ctx, this.cssW * 0.78, this.cssH * 0.3, 90 + this.scale * 16, -elapsed * 0.18, gold, 0.35);
+        drawIcosa(ctx, this.cssW * 0.14, this.cssH * 0.16, 34 + this.scale * 6, elapsed * 0.4, DAWN.cream, 1.1);
+      }
+      drawIcosa(ctx, this.cssW * 0.86, this.cssH * 0.18, 46 + this.scale * 8, -elapsed * 0.3, DAWN.cream, 1.15, DAWN.white);
+      drawMerkaba(ctx, this.cssW * 0.5, this.cssH * 0.2, 58 + this.scale * 10, elapsed * 0.22, gold, DAWN.cream, 1.3);
     }
-    drawIcosa(ctx, this.cssW * 0.86, this.cssH * 0.18, 46 + this.scale * 8, -elapsed * 0.3, 'rgba(255,246,228,0.7)', 1.15);
-    drawMerkaba(ctx, this.cssW * 0.5, this.cssH * 0.2, 58 + this.scale * 10, elapsed * 0.22, gold, DAWN.cream, 1.3);
 
-    this.drawCloudBand(this.cssH * 0.58, 1, elapsed, 0.28);
-    if (!this.compact) this.drawCloudBand(this.cssH * 0.66, 1.25, elapsed * 0.7, 0.4);
+    this.drawCloudBand(this.cssH * 0.5, 1.35, elapsed * 0.35 + this.camX * 0.004, 0.16);
+    this.drawCloudBand(this.cssH * 0.62, 1.05, elapsed * 0.7 + this.camX * 0.01, 0.28);
+    if (!this.compact) this.drawCloudBand(this.cssH * 0.72, 0.85, elapsed * 1.1 + this.camX * 0.02, 0.4);
   }
 
   private drawCloudBand(y: number, scale: number, elapsed: number, alpha: number): void {
@@ -486,6 +560,41 @@ export class SacredStage {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  private drawDistantRings(elapsed: number, gold: string): void {
+    const rings = [
+      { x: -520, y: -760, r: 120, depth: 0.18 },
+      { x: 640, y: -540, r: 86, depth: 0.28 },
+      { x: -180, y: -980, r: 150, depth: 0.12 },
+      { x: 260, y: -360, r: 64, depth: 0.4 },
+    ];
+    const top = 156 + this.safe.top;
+    const bottom = this.cssH - this.safe.bottom - 150;
+    for (const ring of rings) {
+      const [sx, sy] = this.parallaxPoint(ring.x, ring.y, ring.depth);
+      if (sy < top || sy > bottom) continue;
+      drawHalo(
+        this.ctx,
+        sx,
+        sy,
+        ring.r * (0.55 + ring.depth),
+        ring.r * (0.18 + ring.depth * 0.2),
+        elapsed * 0.15 + ring.depth,
+        gold,
+        1.4,
+        0.22 + ring.depth * 0.25,
+      );
+    }
+  }
+
+  private parallaxPoint(wx: number, wy: number, depth: number): [number, number] {
+    const s = this.worldScale * (0.35 + depth);
+    const ox = (this.cssW - 600 * s) * 0.5;
+    const oy = (this.cssH - 400 * s) * 0.5;
+    const vx = 300 + (wx - this.camX * depth);
+    const vy = 200 + (wy - this.camY * depth);
+    return [ox + vx * s, oy + vy * s];
   }
 
   private drawSea(seaY: number, elapsed: number, gold: string): void {
@@ -553,7 +662,9 @@ export class SacredStage {
     const prev = frame.prev;
     const t = frame.alpha;
     const sea = this.world(this.camX, snap.seaLevel);
-    this.drawCloudBand(sea[1] - 70 * this.worldScale, 1.1, frame.elapsed, 0.33);
+    this.drawDistantRings(frame.elapsed, gold);
+    this.drawCloudBand(sea[1] - 150 * this.worldScale, 1.45, frame.elapsed * 0.4 + this.camX * 0.006, 0.2);
+    this.drawCloudBand(sea[1] - 70 * this.worldScale, 1.05, frame.elapsed * 0.85 + this.camX * 0.016, 0.38);
     this.drawSea(sea[1], frame.elapsed, gold);
 
     for (const layer of snap.parallax) {
@@ -621,26 +732,26 @@ export class SacredStage {
     const y = previous ? lerp(previous.y, curr.y, alpha) : curr.y;
     const ang = previous ? lerpAngle(previous.angleDeg, curr.angleDeg, alpha) : curr.angleDeg;
     const [sx, sy] = this.world(x, y);
-    const radius = (slot === 1 ? 22 : 18) * this.worldScale * (0.85 + curr.loadout.body * 0.04);
-    const spin = frame.elapsed * (curr.boosting ? 1.6 : 0.7);
-    drawHalo(this.ctx, sx, sy, radius * 1.7, radius * 0.42, spin * 0.4, DAWN.cream, 1.2, 0.55);
-    drawHalo(this.ctx, sx, sy, radius * 1.35, radius * 1.35, 0, gold, 1.1, 0.35);
-    this.ctx.save();
-    this.ctx.translate(sx, sy);
-    this.ctx.rotate((ang * Math.PI) / 180);
-    drawMerkaba(this.ctx, 0, 0, radius, spin, gold, DAWN.white, 1.6);
-    this.ctx.beginPath();
-    this.ctx.moveTo(radius * 1.15, 0);
-    this.ctx.lineTo(radius * 0.2, radius * 0.38);
-    this.ctx.lineTo(radius * 0.2, -radius * 0.38);
-    this.ctx.closePath();
-    this.ctx.fillStyle = gold;
-    this.ctx.shadowColor = gold;
-    this.ctx.shadowBlur = 12;
-    this.ctx.fill();
-    if (curr.boosting) {
-      drawTorusField(this.ctx, -radius * 0.9, 0, radius * 0.55, spin * 2, coral, 0.8);
-    }
+    const radius = (slot === 1 ? 40 : 32) * this.worldScale * (0.92 + curr.loadout.body * 0.02);
+    const spin = frame.elapsed * (curr.boosting ? 1.4 : 0.55);
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate((ang * Math.PI) / 180);
+    const plume = ctx.createRadialGradient(-radius * 0.2, 0, 4, -radius * 0.9, 0, radius * (curr.boosting ? 1.8 : 1.05));
+    plume.addColorStop(0, 'rgba(255,255,255,0.95)');
+    plume.addColorStop(0.35, curr.boosting ? coral : 'rgba(246,197,107,0.55)');
+    plume.addColorStop(1, 'rgba(246,197,107,0)');
+    ctx.fillStyle = plume;
+    ctx.beginPath();
+    ctx.ellipse(-radius * 0.85, 0, radius * (curr.boosting ? 1.35 : 0.75), radius * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawHalo(ctx, -radius * 0.15, 0, radius * 1.15, radius * 0.38, spin * 0.6, DAWN.cream, 2.2, curr.boosting ? 0.9 : 0.45);
+    drawHalo(ctx, 0, 0, radius * 1.45, radius * 1.45, 0, gold, 1.6, 0.35);
+    const savedGlow = glowBudget;
+    glowBudget = Math.max(glowBudget, 8);
+    drawMerkaba(ctx, radius * 0.08, 0, radius, spin, gold, DAWN.white, 2.2);
+    glowBudget = savedGlow;
     if (curr.weaponSpec.id === 1 && curr.firing) {
       this.ctx.strokeStyle = DAWN.white;
       this.ctx.lineWidth = 3;
@@ -666,9 +777,14 @@ export class SacredStage {
     gold: string,
   ): void {
     const kind = enemy.kind;
-    const radius = enemyRadius(kind) * this.worldScale;
+    const flashing = enemy.flashTicks > 0;
+    const radius = enemyRadius(kind) * this.worldScale * (flashing ? 1.18 : 1);
     const spin = elapsed * 0.8 + enemy.id * 0.1;
-    const flash = enemy.flashTicks > 0 ? DAWN.white : coral;
+    const flash = flashing ? DAWN.white : coral;
+    const shade = flashing ? DAWN.white : DAWN.sky;
+    if (flashing) {
+      drawHalo(this.ctx, x, y, radius * 1.35, radius * 1.35, 0, DAWN.white, 3, 0.85);
+    }
     if (kind === 'Boat' || kind === 'BigBoat' || kind === 'AceMarine') {
       drawHalo(this.ctx, x, y, radius * 1.4, radius * 0.45, 0, flash, 1.6, 0.9);
       drawMerkaba(this.ctx, x, y - radius * 0.2, radius * 0.7, spin, gold, flash, 1.3);
@@ -676,7 +792,7 @@ export class SacredStage {
     }
     if (kind === 'Blimp') {
       drawTorusField(this.ctx, x, y, radius, spin * 0.4, flash, 0.85);
-      drawIcosa(this.ctx, x, y, radius * 0.45, spin, gold, 1.2);
+      drawIcosa(this.ctx, x, y, radius * 0.45, spin, gold, 1.2, shade);
       return;
     }
     if (kind === 'Dreadnought' || kind === 'SkyCarrier') {
@@ -701,7 +817,7 @@ export class SacredStage {
     this.ctx.save();
     this.ctx.translate(x, y);
     this.ctx.rotate(angle);
-    drawIcosa(this.ctx, 0, 0, radius, spin, flash, kind === 'Ace' || kind === 'LaserAce' ? 1.5 : 1.15);
+    drawIcosa(this.ctx, 0, 0, radius, spin, flash, kind === 'Ace' || kind === 'LaserAce' ? 1.8 : 1.35, shade);
     if (kind === 'Ace' || kind === 'LaserAce' || kind === 'Jet') {
       drawMerkaba(this.ctx, 0, 0, radius * 0.55, -spin, gold, DAWN.white, 1.1);
     }
@@ -781,75 +897,62 @@ export class SacredStage {
     coral: string,
   ): void {
     const ctx = this.ctx;
-    const margin = 20 + this.safe.left;
-    const top = 18 + this.safe.top;
+    const margin = 16 + this.safe.left;
+    const top = 74 + this.safe.top;
+    const right = this.cssW - this.safe.right - 16;
     ctx.save();
-    ctx.font = `600 13px ${UI}`;
-    ctx.fillStyle = DAWN.ink;
-    if (glowBudget > 0) {
-      ctx.shadowColor = 'rgba(255,246,228,0.8)';
-      ctx.shadowBlur = 8;
-    }
-    ctx.fillText('IMPULSE', margin, top + 16);
-    ctx.font = `700 ${this.compact ? 24 : 28}px ${DISPLAY}`;
-    ctx.fillStyle = DAWN.ink;
-    ctx.fillText(formatScore(snap.score), margin, top + 46);
-    const hp = snap.player.maxHealth > 0 ? snap.player.health / snap.player.maxHealth : 0;
-    drawHalo(ctx, margin + 18, top + 72, 16, 16, frame.elapsed, hp < 0.34 ? coral : gold, 2, 0.9);
-    ctx.beginPath();
-    ctx.arc(margin + 18, top + 72, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, hp));
-    ctx.strokeStyle = DAWN.white;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    const comboX = this.portrait ? margin + 78 : this.cssW - this.safe.right - 64;
-    const comboY = this.portrait ? top + 28 : top + 36;
-    const comboT = snap.comboMaxTimer > 0 ? 1 - snap.comboTimer / snap.comboMaxTimer : 1;
-    drawHalo(ctx, comboX, comboY, 28, 28, 0, snap.comboWarning ? coral : gold, 1.4, 0.45);
-    ctx.beginPath();
-    ctx.arc(comboX, comboY, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, comboT)));
-    ctx.strokeStyle = DAWN.white;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.font = `700 16px ${DISPLAY}`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = DAWN.ink;
-    ctx.fillText(`x${snap.combo}`, comboX, comboY + 5);
     ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `600 11px ${UI}`;
+    ctx.fillStyle = DAWN.seaDeep;
+    ctx.fillText('SCORE', margin, top);
+    ctx.font = `700 ${this.compact ? 22 : 26}px ${DISPLAY}`;
+    ctx.fillStyle = DAWN.ink;
+    ctx.fillText(formatScore(snap.score), margin, top + 24);
+
+    const hp = snap.player.maxHealth > 0 ? Math.max(0, snap.player.health / snap.player.maxHealth) : 0;
+    const barW = this.compact ? 108 : 140;
+    const barY = top + 32;
+    roundRect(ctx, margin, barY, barW, 7, 4);
+    ctx.fillStyle = 'rgba(22,62,92,0.28)';
+    ctx.fill();
+    roundRect(ctx, margin, barY, Math.max(4, barW * hp), 7, 4);
+    ctx.fillStyle = hp < 0.34 ? coral : gold;
+    ctx.fill();
+
+    ctx.textAlign = 'right';
+    ctx.font = `700 ${this.compact ? 18 : 22}px ${DISPLAY}`;
+    ctx.fillStyle = snap.comboWarning ? coral : DAWN.ink;
+    ctx.fillText(`x${snap.combo}`, right - (this.compact ? 96 : 120), top + 22);
+    ctx.textAlign = 'left';
+
+    const mission = snap.activeMissions[0];
+    if (mission) {
+      const progress = snap.missionProgress[mission.id];
+      ctx.font = `600 11px ${UI}`;
+      ctx.fillStyle = DAWN.seaDeep;
+      const label = progress
+        ? `${mission.title.toUpperCase()}  ${Math.floor(progress.current)}/${Math.floor(progress.target)}`
+        : mission.title.toUpperCase();
+      ctx.fillText(label.slice(0, this.compact ? 26 : 42), margin, top + 54);
+    }
 
     const max = Math.max(1, frame.impulse.max);
     const ready = frame.impulse.cooldown <= 0;
     const ratio = ready ? 1 : 1 - frame.impulse.cooldown / max;
-    ctx.font = `600 11px ${UI}`;
+    const meterW = this.compact ? 132 : 168;
+    const meterX = (this.cssW - meterW) * 0.5;
+    const meterY = this.cssH - this.safe.bottom - (this.compact ? 132 : 108);
+    ctx.textAlign = 'center';
+    ctx.font = `600 10px ${UI}`;
     ctx.fillStyle = DAWN.ink;
-    const burstY = top + 4;
-    ctx.fillText(frame.impulse.active ? 'BURST' : ready ? 'BURST READY' : 'BURST', this.cssW * 0.5 - 36, burstY);
-    roundRect(ctx, this.cssW * 0.5 - 54, burstY + 8, 108, 6, 3);
-    ctx.fillStyle = 'rgba(18,50,79,0.35)';
+    ctx.fillText(frame.impulse.active ? 'BURST' : ready ? 'BURST READY' : 'BURST', this.cssW * 0.5, meterY);
+    roundRect(ctx, meterX, meterY + 6, meterW, 6, 3);
+    ctx.fillStyle = 'rgba(255,246,228,0.45)';
     ctx.fill();
-    roundRect(ctx, this.cssW * 0.5 - 54, burstY + 8, 108 * ratio, 6, 3);
+    roundRect(ctx, meterX, meterY + 6, meterW * ratio, 6, 3);
     ctx.fillStyle = gold;
     ctx.fill();
-
-    const mission = snap.activeMissions[0];
-    if (mission && !this.compact) {
-      const progress = snap.missionProgress[mission.id];
-      ctx.font = `600 12px ${UI}`;
-      ctx.fillStyle = DAWN.ink;
-      const missionBase = this.cssH - this.safe.bottom - 36;
-      ctx.fillText(mission.title.toUpperCase(), margin, missionBase);
-      if (progress) {
-        ctx.fillText(`${Math.floor(progress.current)}/${Math.floor(progress.target)}`, margin, missionBase + 18);
-      }
-    } else if (mission) {
-      const progress = snap.missionProgress[mission.id];
-      ctx.font = `600 11px ${UI}`;
-      ctx.fillStyle = DAWN.ink;
-      const label = progress
-        ? `${mission.title.toUpperCase()} ${Math.floor(progress.current)}/${Math.floor(progress.target)}`
-        : mission.title.toUpperCase();
-      ctx.fillText(label.slice(0, 28), margin, top + 96);
-    }
     ctx.restore();
   }
 
