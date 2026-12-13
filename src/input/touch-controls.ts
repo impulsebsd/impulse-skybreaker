@@ -470,7 +470,8 @@ function buildOverlayCss(): string {
 
 .sb-btn-boost {
   position: absolute;
-  right: calc(var(--sb-pad-x) + 124px);
+  left: calc(var(--sb-pad-x) + var(--sb-stick-size) + 138px);
+  right: auto;
   bottom: var(--sb-pad-bottom);
   width: clamp(54px, 11.5vmin, 70px);
   height: clamp(54px, 11.5vmin, 70px);
@@ -625,10 +626,11 @@ function buildOverlayCss(): string {
 .sb-btn-burst,
 .sb-btn-auto,
 .sb-btn-boost {
-  width: 68px;
-  height: 68px;
-  min-width: 64px;
-  min-height: 64px;
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  bottom: var(--sb-pad-bottom);
 }
 
 .sb-btn-burst,
@@ -639,25 +641,26 @@ function buildOverlayCss(): string {
   background: radial-gradient(circle at 35% 30%, var(--sb-ring-inner), var(--sb-ring-bg) 72%);
   color: var(--sb-ink);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   pointer-events: auto;
   touch-action: none;
   z-index: 3;
-  right: calc(var(--sb-pad-x) + 124px);
+  right: auto;
+  bottom: var(--sb-pad-bottom);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
 }
 
-.sb-btn-burst {
-  bottom: calc(var(--sb-pad-bottom) + 76px);
+.sb-btn-auto {
+  left: calc(var(--sb-pad-x) + var(--sb-stick-size) + 10px);
 }
 
-.sb-btn-auto {
-  bottom: calc(var(--sb-pad-bottom) + 152px);
+.sb-btn-burst {
+  left: calc(var(--sb-pad-x) + var(--sb-stick-size) + 74px);
 }
 
 .sb-btn-auto[data-pressed="true"],
@@ -671,28 +674,39 @@ function buildOverlayCss(): string {
   min-width: 44px;
 }
 
-@media (orientation: portrait) {
-  .sb-touch-zone-left {
-    width: 58vw;
-    height: 42vh;
+@media (max-width: 430px) {
+  .sb-touch-root {
+    --sb-stick-size: 92px;
   }
   .sb-btn-fire {
-    width: clamp(84px, 22vmin, 112px);
-    height: clamp(84px, 22vmin, 112px);
+    width: 74px;
+    height: 74px;
   }
+  .sb-btn-auto,
+  .sb-btn-burst,
+  .sb-btn-boost {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    min-height: 52px;
+  }
+  .sb-btn-auto { left: calc(var(--sb-pad-x) + var(--sb-stick-size) + 8px); }
+  .sb-btn-burst { left: calc(var(--sb-pad-x) + var(--sb-stick-size) + 66px); }
+  .sb-btn-boost { left: calc(var(--sb-pad-x) + var(--sb-stick-size) + 124px); }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  .sb-btn-boost,
+  .sb-btn-auto,
   .sb-btn-burst,
-  .sb-btn-auto {
-    right: calc(var(--sb-pad-x) + 112px);
-    width: 60px;
-    height: 60px;
+  .sb-btn-boost {
+    left: auto;
+    bottom: var(--sb-pad-bottom);
+    width: 58px;
+    height: 58px;
   }
-  .sb-btn-boost { bottom: var(--sb-pad-bottom); }
-  .sb-btn-burst { bottom: calc(var(--sb-pad-bottom) + 68px); }
-  .sb-btn-auto { bottom: calc(var(--sb-pad-bottom) + 136px); }
+  .sb-btn-boost { right: calc(var(--sb-pad-x) + 116px); }
+  .sb-btn-burst { right: calc(var(--sb-pad-x) + 182px); }
+  .sb-btn-auto { right: calc(var(--sb-pad-x) + 248px); }
 }
 `.trim();
 }
@@ -1102,12 +1116,12 @@ export class TouchControlsOverlay {
 
     const boostBtn = document.createElement('button');
     boostBtn.type = 'button';
-    boostBtn.className = 'sb-btn-boost';
+    boostBtn.className = 'sb-btn-boost sb-touch-flight-only';
     boostBtn.setAttribute('data-testid', 'touch-btn-boost');
     boostBtn.setAttribute('data-pressed', 'false');
     boostBtn.setAttribute('aria-label', 'Boost');
     boostBtn.textContent = 'BOOST';
-    rightZone.appendChild(boostBtn);
+    root.appendChild(boostBtn);
 
     const fireBtn = document.createElement('button');
     fireBtn.type = 'button';

@@ -199,10 +199,6 @@ export class ImpulseShell {
         <div class="impulse-flight">
           <div class="impulse-flight-vignette"></div>
           <button type="button" class="impulse-btn impulse-gear" data-action="settings">SETTINGS</button>
-          <div class="impulse-burst">
-            <div class="impulse-burst-label">BURST READY</div>
-            <div class="impulse-burst-track"><div class="impulse-burst-fill"></div></div>
-          </div>
           <div class="impulse-combo-pop"></div>
         </div>`;
       this.bind();
