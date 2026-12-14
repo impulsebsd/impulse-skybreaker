@@ -295,59 +295,6 @@ function drawIcosa(
   strokeMesh(ctx, ICOSA_VERTS, ICOSA_EDGES, x, y, radius, spin, 0.4, highlight, color, Math.max(1, width * 0.65));
 }
 
-function drawHalo(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  rx: number,
-  ry: number,
-  rotation: number,
-  color: string,
-  width: number,
-  alpha = 0.9,
-): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rotation);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
-  ctx.strokeStyle = color;
-  ctx.globalAlpha *= alpha;
-  ctx.lineWidth = width;
-  if (glowBudget > 0) {
-    ctx.shadowColor = color;
-    ctx.shadowBlur = Math.min(glowBudget, 12);
-  }
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawTorusField(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  radius: number,
-  spin: number,
-  color: string,
-  alpha: number,
-): void {
-  const rings = glowBudget > 0 ? 5 : 3;
-  for (let i = 0; i < rings; i++) {
-    const tilt = spin + i * 0.55;
-    drawHalo(
-      ctx,
-      x,
-      y,
-      radius,
-      radius * (0.28 + i * 0.08),
-      tilt,
-      color,
-      1.25,
-      alpha * (0.35 + i * 0.08),
-    );
-  }
-}
-
 function drawBurst(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -356,21 +303,16 @@ function drawBurst(
   spin: number,
   color: string,
 ): void {
-  drawHalo(ctx, x, y, radius, radius, 0, color, 2, 0.85);
-  drawHalo(ctx, x, y, radius * 0.62, radius * 0.62, spin, DAWN.cream, 1.2, 0.7);
-  drawMerkaba(ctx, x, y, radius * 0.45, spin, color, DAWN.cream, 1.3);
+  void spin;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(spin);
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = 0.8;
-  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    ctx.moveTo(Math.cos(a) * radius * 0.2, Math.sin(a) * radius * 0.2);
-    ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
-  }
+  ctx.arc(x, y, Math.max(2, radius), 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.35;
+  ctx.fill();
+  ctx.globalAlpha = 0.9;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = DAWN.cream;
   ctx.stroke();
   ctx.restore();
 }
@@ -517,29 +459,19 @@ export class SacredStage {
     ctx.fillStyle = sun;
     ctx.fillRect(0, 0, this.cssW, this.cssH);
 
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 18; i++) {
       const sx = ((i * 97) % 1000) / 1000 * this.cssW;
       const sy = ((i * 53) % 700) / 1000 * this.cssH * 0.62;
       const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * 1.4 + i));
-      ctx.globalAlpha = tw * 0.75;
+      ctx.globalAlpha = tw * 0.35;
       ctx.fillStyle = i % 4 === 0 ? DAWN.gold : DAWN.white;
       ctx.fillRect(sx, sy, i % 5 === 0 ? 2.2 : 1.3, i % 5 === 0 ? 2.2 : 1.3);
     }
     ctx.globalAlpha = 1;
-
-    if (!reserveHud) {
-      drawTorusField(ctx, this.cssW * 0.22, this.cssH * 0.24, 70 + this.scale * 18, elapsed * 0.25, DAWN.cream, 0.45);
-      if (!this.compact) {
-        drawTorusField(ctx, this.cssW * 0.78, this.cssH * 0.3, 90 + this.scale * 16, -elapsed * 0.18, gold, 0.35);
-        drawIcosa(ctx, this.cssW * 0.14, this.cssH * 0.16, 34 + this.scale * 6, elapsed * 0.4, DAWN.cream, 1.1);
-      }
-      drawIcosa(ctx, this.cssW * 0.86, this.cssH * 0.18, 46 + this.scale * 8, -elapsed * 0.3, DAWN.cream, 1.15, DAWN.white);
-      drawMerkaba(ctx, this.cssW * 0.5, this.cssH * 0.2, 58 + this.scale * 10, elapsed * 0.22, gold, DAWN.cream, 1.3);
-    }
-
-    this.drawCloudBand(this.cssH * 0.5, 1.35, elapsed * 0.35 + this.camX * 0.004, 0.16);
-    this.drawCloudBand(this.cssH * 0.62, 1.05, elapsed * 0.7 + this.camX * 0.01, 0.28);
-    if (!this.compact) this.drawCloudBand(this.cssH * 0.72, 0.85, elapsed * 1.1 + this.camX * 0.02, 0.4);
+    void gold;
+    void reserveHud;
+    void elapsed;
+    this.drawCloudBand(this.cssH * 0.64, 1.05, this.camX * 0.008, 0.22);
   }
 
   private drawCloudBand(y: number, scale: number, elapsed: number, alpha: number): void {
@@ -562,41 +494,6 @@ export class SacredStage {
     ctx.restore();
   }
 
-  private drawDistantRings(elapsed: number, gold: string): void {
-    const rings = [
-      { x: -520, y: -760, r: 120, depth: 0.18 },
-      { x: 640, y: -540, r: 86, depth: 0.28 },
-      { x: -180, y: -980, r: 150, depth: 0.12 },
-      { x: 260, y: -360, r: 64, depth: 0.4 },
-    ];
-    const top = 156 + this.safe.top;
-    const bottom = this.cssH - this.safe.bottom - 150;
-    for (const ring of rings) {
-      const [sx, sy] = this.parallaxPoint(ring.x, ring.y, ring.depth);
-      if (sy < top || sy > bottom) continue;
-      drawHalo(
-        this.ctx,
-        sx,
-        sy,
-        ring.r * (0.55 + ring.depth),
-        ring.r * (0.18 + ring.depth * 0.2),
-        elapsed * 0.15 + ring.depth,
-        gold,
-        1.4,
-        0.22 + ring.depth * 0.25,
-      );
-    }
-  }
-
-  private parallaxPoint(wx: number, wy: number, depth: number): [number, number] {
-    const s = this.worldScale * (0.35 + depth);
-    const ox = (this.cssW - 600 * s) * 0.5;
-    const oy = (this.cssH - 400 * s) * 0.5;
-    const vx = 300 + (wx - this.camX * depth);
-    const vy = 200 + (wy - this.camY * depth);
-    return [ox + vx * s, oy + vy * s];
-  }
-
   private drawSea(seaY: number, elapsed: number, gold: string): void {
     if (seaY > this.cssH + 40) return;
     const ctx = this.ctx;
@@ -607,22 +504,8 @@ export class SacredStage {
     sea.addColorStop(1, '#0E2A43');
     ctx.fillStyle = sea;
     ctx.fillRect(0, top, this.cssW, this.cssH - top + 20);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, top, this.cssW, this.cssH);
-    ctx.clip();
-    for (let i = 0; i < 4; i++) {
-      drawTorusField(
-        ctx,
-        this.cssW * (0.2 + i * 0.22),
-        top + 36 + (i % 2) * 28,
-        40 + i * 10,
-        elapsed * 0.4 + i,
-        i % 2 === 0 ? gold : DAWN.cream,
-        0.28,
-      );
-    }
-    ctx.restore();
+    void elapsed;
+    void gold;
     const glow = ctx.createLinearGradient(0, top - 18, 0, top + 22);
     glow.addColorStop(0, 'rgba(255,246,228,0)');
     glow.addColorStop(0.5, 'rgba(255,246,228,0.95)');
@@ -639,22 +522,8 @@ export class SacredStage {
       : this.cssH < 520
         ? this.cssH * 0.78
         : this.cssH * 0.58;
-    drawTorusField(ctx, x, y, Math.min(this.cssW, this.cssH) * 0.22, elapsed * 0.35, DAWN.cream, 0.55);
-    drawMerkaba(ctx, x, y, Math.min(this.cssW, this.cssH) * 0.16, elapsed * 0.45, gold, DAWN.white, 1.8);
-    drawHalo(ctx, x, y, Math.min(this.cssW, this.cssH) * 0.2, 18, elapsed * 0.2, coral, 1.5, 0.7);
-    for (let i = 0; i < 6; i++) {
-      const a = elapsed * 0.3 + (i / 6) * Math.PI * 2;
-      const r = Math.min(this.cssW, this.cssH) * 0.28;
-      drawIcosa(
-        ctx,
-        x + Math.cos(a) * r,
-        y + Math.sin(a) * r * 0.38,
-        16,
-        elapsed + i,
-        DAWN.cream,
-        1,
-      );
-    }
+    void coral;
+    drawMerkaba(ctx, x, y, Math.min(this.cssW, this.cssH) * 0.12, elapsed * 0.35, gold, DAWN.white, 1.6);
   }
 
   private drawSortie(frame: SacredFrame, gold: string, coral: string): void {
@@ -662,15 +531,8 @@ export class SacredStage {
     const prev = frame.prev;
     const t = frame.alpha;
     const sea = this.world(this.camX, snap.seaLevel);
-    this.drawDistantRings(frame.elapsed, gold);
-    this.drawCloudBand(sea[1] - 150 * this.worldScale, 1.45, frame.elapsed * 0.4 + this.camX * 0.006, 0.2);
-    this.drawCloudBand(sea[1] - 70 * this.worldScale, 1.05, frame.elapsed * 0.85 + this.camX * 0.016, 0.38);
+    this.drawCloudBand(sea[1] - 90 * this.worldScale, 1.1, frame.elapsed * 0.4 + this.camX * 0.01, 0.28);
     this.drawSea(sea[1], frame.elapsed, gold);
-
-    for (const layer of snap.parallax) {
-      const [x, y] = this.world(layer.x, layer.y);
-      drawIcosa(this.ctx, x, y, 10 + layer.depth * 4, frame.elapsed * 0.2, 'rgba(255,246,228,0.45)', 1);
-    }
 
     const particles = snap.particles;
     for (const part of particles) {
@@ -746,8 +608,6 @@ export class SacredStage {
     ctx.beginPath();
     ctx.ellipse(-radius * 0.85, 0, radius * (curr.boosting ? 1.35 : 0.75), radius * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawHalo(ctx, -radius * 0.15, 0, radius * 1.15, radius * 0.38, spin * 0.6, DAWN.cream, 2.2, curr.boosting ? 0.9 : 0.45);
-    drawHalo(ctx, 0, 0, radius * 1.45, radius * 1.45, 0, gold, 1.6, 0.35);
     const savedGlow = glowBudget;
     glowBudget = Math.max(glowBudget, 8);
     drawMerkaba(ctx, radius * 0.08, 0, radius, spin, gold, DAWN.white, 2.2);
@@ -778,50 +638,13 @@ export class SacredStage {
   ): void {
     const kind = enemy.kind;
     const flashing = enemy.flashTicks > 0;
-    const radius = enemyRadius(kind) * this.worldScale * (flashing ? 1.18 : 1);
-    const spin = elapsed * 0.8 + enemy.id * 0.1;
-    const flash = flashing ? DAWN.white : coral;
-    const shade = flashing ? DAWN.white : DAWN.sky;
-    if (flashing) {
-      drawHalo(this.ctx, x, y, radius * 1.35, radius * 1.35, 0, DAWN.white, 3, 0.85);
-    }
-    if (kind === 'Boat' || kind === 'BigBoat' || kind === 'AceMarine') {
-      drawHalo(this.ctx, x, y, radius * 1.4, radius * 0.45, 0, flash, 1.6, 0.9);
-      drawMerkaba(this.ctx, x, y - radius * 0.2, radius * 0.7, spin, gold, flash, 1.3);
-      return;
-    }
-    if (kind === 'Blimp') {
-      drawTorusField(this.ctx, x, y, radius, spin * 0.4, flash, 0.85);
-      drawIcosa(this.ctx, x, y, radius * 0.45, spin, gold, 1.2, shade);
-      return;
-    }
-    if (kind === 'Dreadnought' || kind === 'SkyCarrier') {
-      drawTorusField(this.ctx, x, y, radius * 1.15, spin * 0.35, gold, 0.55);
-      drawMerkaba(this.ctx, x, y, radius, spin, flash, DAWN.white, 1.8);
-      if (kind === 'SkyCarrier') {
-        for (let i = 0; i < 3; i++) {
-          const a = spin + (i / 3) * Math.PI * 2;
-          drawIcosa(
-            this.ctx,
-            x + Math.cos(a) * radius * 1.3,
-            y + Math.sin(a) * radius * 0.6,
-            radius * 0.22,
-            spin,
-            DAWN.cream,
-            1,
-          );
-        }
-      }
-      return;
-    }
-    this.ctx.save();
-    this.ctx.translate(x, y);
-    this.ctx.rotate(angle);
-    drawIcosa(this.ctx, 0, 0, radius, spin, flash, kind === 'Ace' || kind === 'LaserAce' ? 1.8 : 1.35, shade);
-    if (kind === 'Ace' || kind === 'LaserAce' || kind === 'Jet') {
-      drawMerkaba(this.ctx, 0, 0, radius * 0.55, -spin, gold, DAWN.white, 1.1);
-    }
-    this.ctx.restore();
+    const radius = enemyRadius(kind) * this.worldScale * (flashing ? 1.08 : 1);
+    const spin = elapsed * 0.45 + enemy.id * 0.1;
+    const body = flashing ? DAWN.white : coral;
+    const edge = flashing ? DAWN.cream : DAWN.sky;
+    void angle;
+    void gold;
+    drawIcosa(this.ctx, x, y, radius, spin, body, 1.2, edge);
   }
 
   private drawShot(
@@ -862,32 +685,27 @@ export class SacredStage {
       this.ctx.stroke();
       return;
     }
-    if (shot.kind === 'missile' || shot.kind === 'bomb') {
-      drawMerkaba(this.ctx, x, y, r, elapsed * 3 + shot.id, color, DAWN.white, 1.2);
-      return;
-    }
-    drawHalo(this.ctx, x, y, r, r * 0.55, elapsed * 2, color, 1.3, 0.95);
+    void elapsed;
     this.ctx.save();
     this.ctx.translate(x, y);
-    this.ctx.rotate(elapsed * 4 + shot.id);
-    this.ctx.strokeStyle = color;
-    this.ctx.lineWidth = 1.2;
+    this.ctx.fillStyle = color;
     this.ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      this.ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    this.ctx.closePath();
-    this.ctx.stroke();
+    this.ctx.arc(0, 0, Math.max(2.5, r * 0.65), 0, Math.PI * 2);
+    this.ctx.fill();
     this.ctx.restore();
   }
 
   private drawParticle(part: ParticleEntity, elapsed: number, gold: string): void {
     const [x, y] = this.world(part.x, part.y);
     const life = part.maxTtl > 0 ? part.ttl / part.maxTtl : 0.5;
-    this.ctx.globalAlpha = Math.max(0.15, life);
-    drawHalo(this.ctx, x, y, 4 + (1 - life) * 10, 3 + (1 - life) * 6, elapsed, gold, 1, life);
-    this.ctx.globalAlpha = 1;
+    void elapsed;
+    this.ctx.save();
+    this.ctx.globalAlpha = Math.max(0.15, life) * 0.7;
+    this.ctx.fillStyle = gold;
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, 2.5 + (1 - life) * 3, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.restore();
   }
 
   private drawFlightHud(
@@ -993,8 +811,7 @@ export class SacredStage {
 
     const previewX = this.px(438, 'x');
     const previewY = this.px(130, 'y');
-    drawHalo(ctx, previewX, previewY, 70 * s, 24 * s, elapsed * 0.4, gold, 1.4, 0.7);
-    drawMerkaba(ctx, previewX, previewY, 34 * s, elapsed * 0.8, gold, coral, 1.6);
+    drawMerkaba(ctx, previewX, previewY, 34 * s, elapsed * 0.5, gold, DAWN.white, 1.4);
     ctx.font = `700 ${Math.max(14, 16 * s)}px ${DISPLAY}`;
     ctx.fillStyle = DAWN.ink;
     ctx.fillText(hangar.planeName.toUpperCase(), previewX, this.px(188, 'y'));
@@ -1024,7 +841,6 @@ export class SacredStage {
           roundRect(ctx, x, yy, HANGAR_LAYOUT.rowWidth * s, HANGAR_LAYOUT.rowHeight * s, 8);
           ctx.fillStyle = 'rgba(227,155,59,0.2)';
           ctx.fill();
-          drawHalo(ctx, x + 16 * s, yy + 14 * s, 7 * s, 7 * s, elapsed, gold, 1.2, 0.9);
         }
         ctx.textAlign = 'left';
         ctx.font = `700 ${Math.max(11, 12 * s)}px ${UI}`;
